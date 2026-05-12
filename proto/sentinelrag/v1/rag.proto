@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package sentinelrag.v1;
+
+// SentinelRAG — internal high-throughput query service.
+//
+// Designed for service-to-service use cases (chatbots, agents,
+// batch pipelines) where HTTP/JSON overhead matters. Functionally
+// mirrors the REST /v1/query endpoint.
+
+service RagService {
+  // Ground an answer in the tenant's corpus.
+  rpc Ask (AskRequest) returns (AskResponse);
+
+  // Server-streamed retrieval — emits one chunk per message as soon
+  // as it's ranked; useful for UIs that want progressive rendering.
+  rpc StreamRetrieve (AskRequest) returns (stream RetrievedChunk);
+
+  // Enqueue a document for ingestion. Returns the Redis Streams id.
+  rpc Ingest (IngestRequest) returns (IngestAck);
+}
+
+message AskRequest {
+  string tenant_id = 1;
+  string question  = 2;
+  uint32 top_k     = 3;
+  string doc_id    = 4;  // optional filter
+  bool   synthesize = 5;
+}
+
+message Citation {
+  string doc_id   = 1;
+  string chunk_id = 2;
+  float  score    = 3;
+  string snippet  = 4;
+}
+
+message AskResponse {
+  string            question   = 1;
+  string            answer     = 2;
+  bool              grounded   = 3;
+  double            latency_ms = 4;
+  repeated Citation citations  = 5;
+}
+
+message RetrievedChunk {
+  string doc_id   = 1;
+  string chunk_id = 2;
+  float  score    = 3;
+  string text     = 4;
+}
+
+message IngestRequest {
+  string tenant_id = 1;
+  string doc_id    = 2;
+  string text      = 3;
+  string metadata_json = 4;  // free-form JSON, keeps proto lean
+}
+
+message IngestAck {
+  string message_id = 1;
+  string doc_id     = 2;
+  bool   accepted   = 3;
+}
